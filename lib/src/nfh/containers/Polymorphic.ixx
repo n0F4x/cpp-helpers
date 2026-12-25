@@ -1,5 +1,7 @@
 module;
 
+#include <cassert>
+
 #include "nfh/contract_macros.hpp"
 #include "nfh/memory/no_unique_address.hpp"
 
@@ -166,7 +168,7 @@ public:
         Storage&&                                source_storage
     ) noexcept -> Storage
         requires is_move_only_T;
-    static auto drop(std::pmr::polymorphic_allocator<>& allocator, Storage& storage)
+    auto drop(std::pmr::polymorphic_allocator<>& allocator, Storage& storage) const
         -> void;
 
     template <typename T, typename... Args_T>
@@ -207,11 +209,13 @@ public:
         Storage&                                 rhs_storage,
         const EraseMechanism&                    rhs_erase_mechanism
     ) -> void;
-    static auto reset(std::pmr::polymorphic_allocator<>& allocator, Storage& storage)
+    auto reset(std::pmr::polymorphic_allocator<>& allocator, Storage& storage) const
         -> void;
 
 private:
     struct VTable;
+
+    using DeleteFunc = auto(std::pmr::polymorphic_allocator<>&, Interface_T*) -> void;
 
 #ifndef NFH_DEBUG
     struct EmptyVTable {};
@@ -222,7 +226,14 @@ private:
 
     [[nfh_no_unique_address]]
     std::conditional_t<!is_move_only_T, std::reference_wrapper<const VTable>, EmptyVTable>
-        m_vtable;
+                m_vtable;
+    DeleteFunc* m_delete;
+
+    template <typename T>
+    static auto delete_as(
+        std::pmr::polymorphic_allocator<>& allocator,
+        Interface_T*                       handle
+    ) -> void;
 };
 
 namespace internal {
@@ -600,12 +611,11 @@ struct EraseMechanism<Interface_T, is_move_only_T, size_T, alignment_T>::VTable:
                 return;
             }
 
-            T* const new_object
-                = source_storage.handle == nullptr
-                    ? nullptr
-                    : destination_allocator.new_object<T>(
-                          static_cast<const T&>(*source_storage.handle)
-                      );
+            T* const new_object = source_storage.handle == nullptr
+                                    ? nullptr
+                                    : destination_allocator.new_object<T>(
+                                          static_cast<const T&>(*source_storage.handle)
+                                      );
             const ScopeFail new_object_guard{
                 [&] noexcept -> void
                 {
@@ -883,12 +893,11 @@ struct EraseMechanism<Interface_T, is_move_only_T, 0, alignment_T>::VTable::Oper
             return;
         }
 
-        T* const new_object
-            = source_storage.handle == nullptr
-                ? nullptr
-                : destination_allocator.new_object<T>(
-                      static_cast<const T&>(*source_storage.handle)
-                  );
+        T* const        new_object = source_storage.handle == nullptr
+                                       ? nullptr
+                                       : destination_allocator.new_object<T>(
+                                             static_cast<const T&>(*source_storage.handle)
+                                         );
         const ScopeFail new_object_guard{
             [&] noexcept -> void
             {
@@ -896,10 +905,7 @@ struct EraseMechanism<Interface_T, is_move_only_T, 0, alignment_T>::VTable::Oper
             },
         };
 
-        if (destination_storage.handle != nullptr)
-        {
-            destination_allocator.delete_object(destination_storage.handle);
-        }
+        destination_erase_mechanism.drop(destination_allocator, destination_storage);
 
         destination_storage.handle = new_object;
     }
@@ -1172,7 +1178,8 @@ constexpr EraseMechanism<Interface_T, is_move_only_T, 0, alignment_T>::EraseMech
     std::in_place_type_t<T>
 ) noexcept
     requires(!is_move_only_T)
-    : m_vtable{ VTable::template Operations<T>::vtable }
+    : m_vtable{ VTable::template Operations<T>::vtable },
+      m_delete{ delete_as<T> }
 {
 }
 
@@ -1182,9 +1189,11 @@ constexpr EraseMechanism<Interface_T, is_move_only_T, 0, alignment_T>::EraseMech
     std::in_place_type_t<T>
 ) noexcept
     requires(is_move_only_T)
+    :
 #ifdef NFH_DEBUG
-    : m_vtable{ DiagnosticVTable::template Operations<T>::vtable }
+      m_vtable{ DiagnosticVTable::template Operations<T>::vtable },
 #endif
+      m_delete{ delete_as<T> }
 {
 }
 
@@ -1238,12 +1247,23 @@ template <typename Interface_T, bool is_move_only_T, std::size_t alignment_T>
 auto EraseMechanism<Interface_T, is_move_only_T, 0, alignment_T>::drop(
     std::pmr::polymorphic_allocator<>& allocator,
     Storage&                           storage
-) -> void
+) const -> void
 {
     if (storage.handle != nullptr)
     {
-        allocator.delete_object(storage.handle);
+        assert(m_delete != nullptr);
+        m_delete(allocator, storage.handle);
     }
+}
+
+template <typename Interface_T, bool is_move_only_T, std::size_t alignment_T>
+template <typename T>
+auto EraseMechanism<Interface_T, is_move_only_T, 0, alignment_T>::delete_as(
+    std::pmr::polymorphic_allocator<>& allocator,
+    Interface_T* const                 handle
+) -> void
+{
+    allocator.delete_object(static_cast<T*>(handle));
 }
 
 template <typename Interface_T, bool is_move_only_T, std::size_t alignment_T>
@@ -1344,11 +1364,12 @@ template <typename Interface_T, bool is_move_only_T, std::size_t alignment_T>
 auto EraseMechanism<Interface_T, is_move_only_T, 0, alignment_T>::reset(
     std::pmr::polymorphic_allocator<>& allocator,
     Storage&                           storage
-) -> void
+) const -> void
 {
     if (storage.handle != nullptr)
     {
-        allocator.delete_object(storage.handle);
+        assert(m_delete != nullptr);
+        m_delete(allocator, storage.handle);
         storage.handle = nullptr;
     }
 }
