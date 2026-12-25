@@ -18,7 +18,13 @@ public:
 
     using FunctionWrapper<Ts>::operator()...;
 
-    consteval static auto operator()(auto...) = delete ("unsupported type");
+    template <typename... Args_T>
+        requires(
+            !((std::invocable<FunctionWrapper<Ts>&, Args_T && ...>
+               || std::invocable<FunctionWrapper<Ts>&&, Args_T && ...>)
+              || ...)
+        )
+    consteval static auto operator()(Args_T&&...) = delete ("unsupported type");
 };
 
 export template <typename... Ts>

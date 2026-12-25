@@ -62,6 +62,11 @@ public:
     {
     }
 
+    template <std::same_as<Invocable_T*> Pointer_T>
+    constexpr explicit FunctionWrapper(Pointer_T invocable) : m_invocable{ *invocable }
+    {
+    }
+
 private:
     template <typename FunctionWrapper_T, typename Result_T, type_list_c ArgList_T>
     friend class internal::FunctionInterface;
@@ -71,24 +76,31 @@ private:
 
 export template <member_function_pointer_c Invocable_T>
     requires naked_c<Invocable_T>
-class FunctionWrapper<Invocable_T> : public internal::FunctionInterface<
-                                         FunctionWrapper<Invocable_T>,
-                                         result_of_t<Invocable_T>,
-                                         arguments_of_t<Invocable_T>>   //
-{
+class FunctionWrapper<Invocable_T> {
 public:
     constexpr explicit FunctionWrapper(Invocable_T invocable) : m_invocable{ invocable }
     {
     }
 
-private:
-    template <typename FunctionWrapper_T, typename Result_T, type_list_c ArgList_T>
-    friend class internal::FunctionInterface;
+    template <typename Object_T, typename... Args_T>
+        requires std::invocable<const Invocable_T&, Object_T&&, Args_T&&...>
+    constexpr auto operator()(Object_T&& object, Args_T&&... args) const noexcept(
+        std::is_nothrow_invocable_v<const Invocable_T&, Object_T&&, Args_T&&...>
+    ) -> std::invoke_result_t<const Invocable_T&, Object_T&&, Args_T&&...>
+    {
+        return std::invoke(
+            m_invocable,
+            std::forward<Object_T>(object),
+            std::forward<Args_T>(args)...
+        );
+    }
 
+private:
     Invocable_T m_invocable;
 };
 
 export template <typename Class_T, typename Result_T>
+    requires std::is_member_object_pointer_v<Result_T(Class_T::*)>
 class FunctionWrapper<Result_T(Class_T::*)> {
     using MemberObjectPtr = Result_T(Class_T::*);
 
@@ -102,7 +114,7 @@ public:
     [[nodiscard]]
     constexpr auto operator()(T&& value) noexcept -> forward_like_t<Result_T, T>
     {
-        return std::forward_like<T>(m_member_object_pointer(value));
+        return std::forward_like<T>(std::invoke(m_member_object_pointer, value));
     }
 
 private:
