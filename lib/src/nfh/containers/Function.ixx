@@ -28,7 +28,7 @@ export consteval auto default_function_size() -> std::size_t
 
 export consteval auto default_function_alignment() -> std::size_t
 {
-    return alignof(std::max_align_t);
+    return alignof(void*);
 }
 
 export template <
