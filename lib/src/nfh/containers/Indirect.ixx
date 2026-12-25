@@ -282,7 +282,7 @@ template <decayed_c T>
 auto Indirect<T>::operator=(Indirect&& other) -> Indirect&
     requires(std::copy_constructible<T>)
 {
-    if (this == *other)
+    if (this == &other)
     {
         return *this;
     }
