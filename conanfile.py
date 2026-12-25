@@ -59,7 +59,7 @@ class Recipe(ConanFile):
         return self._dev and bool(self.conf.get(f"user.{self.name}:enable_tests", default=False))
 
     def validate(self):
-        check_min_cppstd(self, "26")
+        check_min_cppstd(self, "23")
 
         supported_compilers = ["clang"]
         if self.settings.compiler not in supported_compilers:
@@ -84,7 +84,7 @@ class Recipe(ConanFile):
         self.tool_requires("cmake/[>=4.5]")
 
     def requirements(self):
-        self.requires("fmt/12.1.0", transitive_headers=True)
+        self.requires("fmt/12.2.1", transitive_headers=True)
 
         if self._enable_tests:
             self.test_requires("catch2/3.15.0")
