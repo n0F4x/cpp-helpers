@@ -13,7 +13,7 @@ add_library(${PROJECT_NAME})
 add_library(${project_namespace}::cpp-helpers ALIAS ${PROJECT_NAME})
 
 
-target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_26)
+target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_23)
 
 if (${project_prefix}DEBUG)
     target_compile_definitions(${PROJECT_NAME} PUBLIC

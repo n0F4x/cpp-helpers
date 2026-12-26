@@ -42,35 +42,66 @@ public:
     explicit TupleImpl() = default;
 
     template <typename... Us>
-        requires(sizeof...(Us) != 0)
-             && (sizeof...(Us) == sizeof...(Ts))
-             && (sizeof...(Us) != 1 || !std::same_as<std::decay_t<Us...[0]>, TupleImpl>)
-             && (std::constructible_from<Ts, Us &&> && ...)
+        requires(
+            (sizeof...(Us) != 0)
+            && (sizeof...(Us) == sizeof...(Ts))
+            && !(sizeof...(Us) == 1 && (std::same_as<std::decay_t<Us>, TupleImpl> && ...))
+            && (std::constructible_from<Ts, Us&&> && ...)
+        )
     explicit constexpr TupleImpl(Us&&... values)
         : Node<indices_T, Ts>{ .value{ std::forward<Us>(values) } }...
     {
     }
 
     template <std::size_t index_T, typename Self_T>
-            requires(index_T < sizeof...(Ts))
-                 && std::derived_from<std::remove_cvref_t<Self_T>, TupleImpl>
-        [[nodiscard]]
-        constexpr auto at(this Self_T&& self) noexcept
-            -> forward_like_t<Ts... [index_T], Self_T>
-        {
-            return std::forward_like<Self_T>(
-                self.template Node<index_T, Ts...[index_T]>::value
-            );
-        }
+        requires(
+            (index_T < sizeof...(Ts))
+            && std::derived_from<std::remove_cvref_t<Self_T>, TupleImpl>
+        )
+    [[nodiscard]]
+    constexpr auto at(this Self_T&& self) noexcept -> forward_like_t<
+    // clang-format off
+#if __cplusplus > 202302L && __cpp_pack_indexing >= 202311L
+        // clang-format on
+        Ts... [index_T],
+#else
+        __type_pack_element<index_T, Ts...>,
+#endif
+        Self_T>   //
+    {
+        return std::forward_like<Self_T>(
+            self.template Node<
+                index_T,
+        // clang-format off
+#if __cplusplus > 202302L && __cpp_pack_indexing >= 202311L
+                // clang-format on
+                Ts...[index_T]
+#else
+                __type_pack_element<index_T, Ts...>
+#endif
+                >::value   //
+        );
+    }   //
 
-        template <typename T, typename Self_T>
-            requires contained_exactly_once_c<T, Ts...> && std::derived_from<std::remove_cvref_t<Self_T>, TupleImpl>
-        [[nodiscard]]
-        constexpr auto at(this Self_T&& self) noexcept
-            -> forward_like_t<T, Self_T>
+    template <typename T, typename Self_T>
+        requires contained_exactly_once_c<T, Ts...>
+              && std::derived_from<std::remove_cvref_t<Self_T>, TupleImpl>
+    [[nodiscard]]   //
+    constexpr auto at(this Self_T&& self) noexcept -> forward_like_t<T, Self_T>
     {
         constexpr static std::size_t index{ index_of_v<T, Ts...> };
-        return std::forward_like<Self_T>(self.template Node<index, Ts...[index]>::value);
+        return std::forward_like<Self_T>(
+            self.template Node<
+                index,
+        // clang-format off
+#if __cplusplus > 202302L && __cpp_pack_indexing >= 202311L
+                // clang-format on
+                Ts...[index]
+#else
+                __type_pack_element<index, Ts...>
+#endif
+                >::value   //
+        );
     }
 
 private:
@@ -81,7 +112,16 @@ private:
         return std::invoke(
             std::forward<F>(func),
             std::forward_like<Self_T>(
-                self.template Node<indices_T, Ts...[indices_T]>::value
+                self.template Node<
+                    indices_T,
+        // clang-format off
+#if __cplusplus > 202302L && __cpp_pack_indexing >= 202311L
+                    // clang-format on
+                    Ts...[indices_T]
+#else
+                    __type_pack_element<indices_T, Ts...>
+#endif
+                    >::value   //
             )...
         );
     }
