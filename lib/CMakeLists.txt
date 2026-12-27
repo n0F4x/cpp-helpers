@@ -5,8 +5,8 @@ project(cpp-helpers VERSION 0.0.0)
 set(project_prefix NFH_)
 set(project_namespace n0f4x)
 
-option(${project_prefix}DEBUG "Activate debug functionalities" OFF)
-option(${project_prefix}TEST "Activate testing functionalities" OFF)
+option(${project_prefix}CONTRACTS "Enable contract assertion" OFF)
+option(${project_prefix}TEST "Activate test functionalities" OFF)
 
 
 add_library(${PROJECT_NAME})
@@ -15,20 +15,14 @@ add_library(${project_namespace}::cpp-helpers ALIAS ${PROJECT_NAME})
 
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_23)
 
-if (${project_prefix}DEBUG)
+if (${project_prefix}CONTRACTS)
     target_compile_definitions(${PROJECT_NAME} PUBLIC
-            ${project_prefix}DEBUG
+            ${project_prefix}CONTRACTS
     )
 endif ()
 if (${project_prefix}TEST)
     target_compile_definitions(${PROJECT_NAME} PUBLIC
             ${project_prefix}TEST
-    )
-endif ()
-
-if (${project_prefix}DEBUG OR ${project_prefix}TEST)
-    target_compile_definitions(${PROJECT_NAME} PUBLIC
-            ${project_prefix}CONTRACTS
     )
 endif ()
 

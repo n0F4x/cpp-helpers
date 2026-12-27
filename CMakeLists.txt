@@ -6,7 +6,6 @@ project(cpp-helpers-dev)
 
 set(project_prefix NFH_)
 
-option(${project_prefix}DEBUG "Activate debug functionalities" OFF)
 option(${project_prefix}ENABLE_TESTS "Enables building tests" OFF)
 
 
@@ -29,16 +28,6 @@ if (${CMAKE_CXX_COMPILER_ID} STREQUAL "Clang")
             -Wimplicit-fallthrough
             -Wno-unused-command-line-argument
     )
-    if (${project_prefix}DEBUG AND LIBCPP)
-        add_compile_definitions(
-                _LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG
-        )
-    endif ()
-endif ()
-
-
-if (${project_prefix}DEBUG)
-    add_compile_definitions(${project_prefix}DEBUG)
 endif ()
 
 

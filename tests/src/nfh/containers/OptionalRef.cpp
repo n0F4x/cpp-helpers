@@ -3,11 +3,21 @@
 import std;
 
 import nfh.containers.OptionalRef;
+import nfh.contracts;
 
 namespace nfh {
 
 TEST_CASE("nfh::OptionalRef")
 {
+    SECTION("operator*")
+    {
+        SECTION("precondition violation")
+        {
+            constexpr OptionalRef<int> optional;
+            REQUIRE_THROWS_AS(*optional, PreconditionViolation);
+        }
+    }
+
     SECTION("transform")
     {
         {

@@ -22,14 +22,14 @@ class Recipe(ConanFile):
         "shared": [True, False],
         "fPIC": [True, False],
         # TODO: "visibility": ["default", "hidden", "internal", "protected"],  # controls -fvisibility
-        "debug": [True, False],
+        "contracts": [True, False],
         "test": [True, False],
     }
     default_options = {
         "shared": False,
         "fPIC": True,
         # TODO: "visibility": "hidden",
-        "debug": False,
+        "contracts": False,
         "test": False,
     }
     implements = ["auto_shared_fpic"]
@@ -45,9 +45,9 @@ class Recipe(ConanFile):
         return bool(self.conf.get(f"user.{self.name}:dev", default=False))
 
     @property
-    def _debug(self):
-        return self.options.debug or (
-                self._dev and bool(self.conf.get(f"user.{self.name}:debug", default=True)))
+    def contracts(self):
+        return self.options.contracts or (
+                self._dev and bool(self.conf.get(f"user.{self.name}:contracts", default=True)))
 
     @property
     def _test(self):
@@ -103,7 +103,7 @@ class Recipe(ConanFile):
         # CMakeToolChain
         tc = CMakeToolchain(self)
 
-        tc.cache_variables[self.project_prefix + "DEBUG"] = self._debug
+        tc.cache_variables[self.project_prefix + "CONTRACTS"] = self.contracts
         tc.cache_variables[self.project_prefix + "TEST"] = self._test
         if self._dev:
             tc.cache_variables[self.project_prefix + "ENABLE_TESTS"] = self._enable_tests
@@ -135,12 +135,10 @@ class Recipe(ConanFile):
         self.cpp_info.set_property("cmake_file_name", "n0f4x-cpp-helpers")
         self.cpp_info.set_property("cmake_target_name", "n0f4x::cpp-helpers")
 
-        if self.options.debug:
-            self.cpp_info.defines.append(f"{self.project_prefix}DEBUG")
+        if self.options.contracts:
+            self.cpp_info.defines.append(f"{self.project_prefix}CONTRACTS")
         if self.options.test:
             self.cpp_info.defines.append(f"{self.project_prefix}TEST")
-        if self.options.debug or self.options.test:
-            self.cpp_info.defines.append(f"{self.project_prefix}CONTRACTS")
 
         # TODO: remove these once Conan learns cxx modules
         self.cpp_info.set_property("cmake_find_mode", "none")
