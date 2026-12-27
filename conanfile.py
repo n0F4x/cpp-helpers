@@ -84,7 +84,8 @@ class Recipe(ConanFile):
         self.tool_requires("cmake/[>=4.5]")
 
     def requirements(self):
-        self.requires("fmt/12.2.1", transitive_headers=True)
+        # Consumers need dependencies for shared builds because of cxx-modules
+        self.requires("fmt/12.2.1", transitive_libs=True)
 
         if self._enable_tests:
             self.test_requires("catch2/3.16.1")
